@@ -77,7 +77,7 @@ export function ConfigEditor(props: ConfigEditorProps) {
       validate: true,
       schemas: [
         {
-          uri: 'https://frc2713.github.io/QRScout/schema.json',
+          uri: new URL('schema.json', document.baseURI).href,
           fileMatch: ['*'],
           schema,
         },
