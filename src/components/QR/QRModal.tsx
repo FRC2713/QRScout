@@ -12,19 +12,7 @@ import {
 } from '../ui/dialog';
 import { PreviewText } from './PreviewText';
 
-function removeNewlines(value: string): string {
-  return value.replace(/\r\n|\r|\n/g, ' ');
-}
-
-/** Serialize a field value for QR code or display; TBA-team-and-robot is stored as an object. */
-function fieldValueToQrString(value: unknown): string {
-  if (value != null && typeof value === 'object' && 'teamNumber' in value) {
-    const { teamNumber } = value as { teamNumber: number };
-    return String(teamNumber);
-  }
-  if (value === null || value === undefined) return '';
-  return removeNewlines(String(value));
-}
+import { fieldValueToQrString, serializeRow } from '../../util/serialize';
 
 export interface QRModalProps {
   disabled?: boolean;
@@ -39,10 +27,7 @@ export function QRModal(props: QRModalProps) {
   )}`.toUpperCase();
 
   const qrCodeData = useMemo(
-    () =>
-      fieldValues
-        .map(f => fieldValueToQrString(f.value))
-        .join(formData.delimiter),
+    () => serializeRow(fieldValues, formData.delimiter),
     [fieldValues, formData.delimiter],
   );
   //Two seperate values are required- qrCodePreview is what is shown to the user beneath the QR code, qrCodeData is the actual data.

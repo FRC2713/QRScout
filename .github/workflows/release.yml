@@ -1,0 +1,57 @@
+name: Prepare release
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        type: choice
+        required: true
+        options: [patch, minor, major]
+permissions:
+  contents: read
+concurrency: release
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: cd dist && zip -qr ../qrscout.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: qrscout.zip
+  draft:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BUMP: ${{ inputs.bump }}
+        run: |
+          latest=$(git tag --list | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
+          current=${latest:-v$(node -p "require('./package.json').version")}
+          IFS=. read -r major minor patch <<< "${current#v}"
+          case "$BUMP" in
+            patch) patch=$((patch+1)) ;;
+            minor) minor=$((minor+1)); patch=0 ;;
+            major) major=$((major+1)); minor=0; patch=0 ;;
+            *) exit 1 ;;
+          esac
+          gh release create "v$major.$minor.$patch" qrscout.zip --target "$GITHUB_SHA" --draft --generate-notes
