@@ -1,0 +1,32 @@
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm exec --yes --package=oxlint@1.30.0 -- oxlint -D correctness src/util/serialize.ts tests/*.mjs
+      - run: npm exec --yes --package=prettier@3.6.2 -- prettier --check src/util/serialize.ts tests/*.mjs
+      - name: Smoke test production form
+        run: |
+          npm run preview -- --host 127.0.0.1 --strictPort &
+          for i in {1..30}; do
+            curl -fsS http://127.0.0.1:4173/QRScout/ >/dev/null && break
+            sleep 1
+          done
+          google-chrome --headless --disable-gpu --virtual-time-budget=10000 --dump-dom http://127.0.0.1:4173/QRScout/ > "$RUNNER_TEMP/form.html"
+          grep -q 'Commit</button>' "$RUNNER_TEMP/form.html"
