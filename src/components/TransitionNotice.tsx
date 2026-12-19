@@ -22,10 +22,9 @@ export function TransitionNotice() {
         </button>
       </div>
       <p className="my-2">
-        Red Hawk Robotics is inviting other teams to lead QRScout. Before
-        switching sites, save your configuration on each device. This file
-        excludes match results. At the new site, choose Edit Config → Upload
-        Config and test a scan.
+        Red Hawk Robotics is looking for community maintainers for the 2027
+        season. Keep using this site for now. Download a configuration backup
+        on each device before the move. Save match results separately.
       </p>
       <div className="flex flex-wrap gap-4 font-semibold text-teal-200 underline">
         <a
@@ -38,7 +37,7 @@ export function TransitionNotice() {
           Download Config
         </a>
         <a
-          href="https://github.com/FRC2713/QRScout/issues/new?title=Volunteer%20for%20QRScout"
+          href="https://github.com/FRC2713/QRScout/issues/141"
           target="_blank"
           rel="noreferrer"
         >
