@@ -4,7 +4,7 @@ Thanks for your interest in contributing to QRScout! This guide will help you ge
 
 ## Prerequisites
 
-- [Node.js](https://nodejs.org/) (v18 or higher)
+- [Node.js](https://nodejs.org/) (24 LTS)
 - npm (comes with Node.js)
 
 ## Local Development Setup
@@ -19,30 +19,12 @@ cd QRScout
 ### 2. Install dependencies
 
 ```bash
-npm install
+npm ci
 ```
 
-### 3. Set up environment variables
+### 3. Optional schedule integration
 
-Copy the example environment file:
-
-```bash
-cp .env.example .env
-```
-
-Then edit `.env` and add your Blue Alliance API key:
-
-```
-VITE_TBA_API_KEY=your_api_key_here
-```
-
-To get a TBA API key:
-1. Go to [The Blue Alliance](https://www.thebluealliance.com/account)
-2. Sign in or create an account
-3. Navigate to **More** > **Account** > **Read API Keys**
-4. Create a new key and copy it to your `.env` file
-
-> **Note:** The API key is only required if you're working on features that use The Blue Alliance integration. Other features will work without it.
+Skip this for ordinary scouting. Use a personal [TBA read key](https://www.thebluealliance.com/account) only on a trusted device. Follow the build's .env.example or the schedule prompt. Never share keys in issues or deploy a static build containing a private key.
 
 ### 4. Start the development server
 
@@ -93,3 +75,11 @@ src/
 ## Questions?
 
 Open an issue on the [GitHub repository](https://github.com/FRC2713/QRScout/issues) if you have questions or run into problems.
+
+## Before requesting review
+
+Start with a small fix, a device test or a documentation improvement. Discuss new field types and changes to saved data in an issue first. Link your PR to the issue and include a minimal configuration, expected row and actual row when relevant. Use fictional match data.
+
+For a form change, test Commit, scan, reset, reload and a second match offline. Compare column names and the scanned row against the previous version. For a configuration change, download and re-upload the file on another device. Record the browser, results and any checks you skipped.
+
+Follow the [code of conduct](CODE_OF_CONDUCT.md). See [governance](GOVERNANCE.md) for review and compatibility rules. You can [volunteer](https://github.com/FRC2713/QRScout/issues/new?template=volunteer.md) without a code contribution.
