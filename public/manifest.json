@@ -1,12 +1,12 @@
 {
-  "name": "QR Scout",
-  "short_name": "QR Scout",
+  "name": "QRScout",
+  "short_name": "QRScout",
   "theme_color": "#ffffff",
-  "background_color": "#f03d41",
+  "background_color": "#10233e",
   "display": "standalone",
   "orientation": "portrait",
-  "scope": "/QRScout/",
-  "start_url": "/QRScout/",
+  "scope": "./",
+  "start_url": "./",
   "icons": [
     {"src": "icons/icon-36x36.png", "sizes": "36x36", "type": "image/png"},
     {"src": "icons/icon-48x48.png", "sizes": "48x48", "type": "image/png"},

@@ -1,15 +1,12 @@
-import logoPng from '@/assets/RedHawkRobotics-logo-2026-red.png';
-import logoSvg from '@/assets/RedHawkRobotics-logo.svg';
-
 export function Logo() {
   return (
-    <picture className="block h-full w-full">
-      <source srcSet={logoSvg} type="image/svg+xml" />
+    <div className="flex items-center justify-center gap-3 text-3xl font-bold tracking-tight">
       <img
-        src={logoPng}
-        alt="Red Hawk Robotics"
-        className="h-full w-full object-contain"
+        src={import.meta.env.BASE_URL + 'mark.svg'}
+        alt=""
+        className="size-12"
       />
-    </picture>
+      QRScout
+    </div>
   );
 }

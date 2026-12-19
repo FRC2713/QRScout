@@ -4,11 +4,17 @@ import { Result } from '../types/result';
 
 const TBA_API_BASE_URL = 'https://www.thebluealliance.com/api/v3';
 
-/**
- * Gets the TBA API key from environment variable
- */
-function getTBAApiKey(): string | undefined {
-  return import.meta.env.VITE_TBA_API_KEY;
+// Keep credentials out of static builds. Ask once per tab when schedules are used.
+let readKey: string | undefined;
+function getTBAApiKey() {
+  if (!readKey) {
+    readKey = window
+      .prompt(
+        'Enter your Blue Alliance read key for this tab. Cancel to continue scouting manually.',
+      )
+      ?.trim();
+  }
+  return readKey;
 }
 
 /**
@@ -61,23 +67,19 @@ async function fetchTBAData<T>(endpoint: string): Promise<Result<T>> {
     const tbaApiKey = getTBAApiKey();
 
     if (!tbaApiKey) {
-      throw new Error(
-        'No Blue Alliance API key configured. ' +
-          'For local development, copy .env.example to .env and add your API key. ' +
-          'See CONTRIBUTING.md for details.',
-      );
+      return {
+        success: false,
+        error: new Error(
+          'Schedule download cancelled. Manual scouting is available.',
+        ),
+      };
     }
 
-    // If endpoint is a full URL, use it as is, otherwise prepend the base URL
-    const url = endpoint.startsWith('http')
-      ? endpoint
-      : `${TBA_API_BASE_URL}${endpoint}`;
-
-    const response = await fetch(url, {
-      headers: {
-        'X-TBA-Auth-Key': tbaApiKey,
-      },
+    const response = await fetch(TBA_API_BASE_URL + endpoint, {
+      redirect: 'error',
+      headers: { 'X-TBA-Auth-Key': tbaApiKey },
     });
+    if (response.status === 401 || response.status === 403) readKey = undefined;
 
     if (!response.ok) {
       const errorDetail = await extractErrorMessage(response);
@@ -129,4 +131,3 @@ export async function fetchEventMatches(
     return { success: false, error: new Error(errorMessage) };
   }
 }
-
