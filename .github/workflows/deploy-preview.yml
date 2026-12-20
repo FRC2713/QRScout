@@ -17,7 +17,7 @@ jobs:
       - run: npm run build
         env:
           BASE_PATH: /
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: preview
           path: dist/
