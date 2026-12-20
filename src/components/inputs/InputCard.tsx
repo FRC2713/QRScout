@@ -1,3 +1,5 @@
+import { useQRScoutState } from '@/store/store';
+import { isMissing } from '@/util/columns';
 import { Info, TriangleAlert } from 'lucide-react';
 import React from 'react';
 import { Card, CardContent } from '../ui/card';
@@ -12,18 +14,24 @@ import {
 export interface InputCardProps {
   title: string;
   required: boolean;
-  hasValue: boolean;
+  code: string;
   description?: string;
 }
 
 export default function InputCard(
   props: React.PropsWithChildren<InputCardProps>,
 ) {
+  const missing = useQRScoutState(
+    state =>
+      props.required &&
+      isMissing(state.fieldValues.find(f => f.code === props.code)?.value),
+  );
+
   return (
     <Card>
       <div className="flex justify-between bg-secondary px-1 items-center rounded-t-xl">
         <div className="flex gap-2 ">
-          {props.required && !props.hasValue && (
+          {missing && (
             <TriangleAlert className="text-primary animate-pulse size-4" />
           )}
           <h1 className="capitalize text-secondary-foreground text-sm">

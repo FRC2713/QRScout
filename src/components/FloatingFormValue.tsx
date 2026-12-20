@@ -1,36 +1,19 @@
-import { useQRScoutState } from "@/store/store";
+import { useQRScoutState } from '@/store/store';
+import { fieldValueToQrString } from '@/util/serialize';
 
 export function FloatingFormValue() {
-    const floatingField = useQRScoutState(state => state.formData.floatingField);
-    
-    // Early return if floatingField is not configured
-    if (!floatingField || !floatingField.show) {
-        return null;
+  const field = useQRScoutState(({ formData, fieldValues }) => {
+    const floating = formData.floatingField;
+    if (floating?.show) {
+      return fieldValues.find(item => item.code === floating.codeValue);
     }
-    
-    const codeValue = floatingField.codeValue;
-    const fieldValue = useQRScoutState(state => state.fieldValues).find(f => f.code === codeValue);
-    
-    // Early return if the field value is not found
-    if (!fieldValue) {
-        return null;
-    }
-    
-    const rawValue = fieldValue.value;
-    // TBA-team-and-robot stores { teamNumber, robotPosition }; avoid rendering [Object object]
-    const displayValue =
-        rawValue != null &&
-        typeof rawValue === 'object' &&
-        'teamNumber' in rawValue &&
-        typeof (rawValue as { teamNumber?: number }).teamNumber === 'number'
-            ? String((rawValue as { teamNumber: number }).teamNumber)
-            : rawValue;
+  });
 
-    const className = "sticky top-5 w-1/2 sm:w-full space-y-1.5 p-2 bg-primary mb-2 rounded-xl leading-none text-primary-foreground font-rhr-ns block";
-    
-    return (
-        <div className={className}>
-            {displayValue}
-        </div>
-    );
+  if (!field) return null;
+
+  return (
+    <div className="sticky top-5 w-1/2 sm:w-full space-y-1.5 p-2 bg-primary mb-2 rounded-xl leading-none text-primary-foreground font-rhr-ns block">
+      {fieldValueToQrString(field.value)}
+    </div>
+  );
 }

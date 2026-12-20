@@ -1,11 +1,10 @@
 import { Button } from '@/components/ui/button';
 import Editor, { useMonaco } from '@monaco-editor/react';
 import { Menu, Save } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import schema from '../assets/schema.json';
 import {
   fetchConfigFromURL,
-  getConfig,
   resetToDefaultConfig,
   setConfig,
   useQRScoutState,
@@ -25,7 +24,7 @@ import { Input } from './ui/input';
  * @param text The text to put in the file
  */
 function download(filename: string, text: string) {
-  var element = document.createElement('a');
+  const element = document.createElement('a');
   element.setAttribute(
     'href',
     'data:text/plain;charset=utf-8,' + encodeURIComponent(text),
@@ -45,21 +44,17 @@ function download(filename: string, text: string) {
  * @param formData The form data to download
  */
 function downloadConfig(formData: Config) {
-  const configDownload = { ...formData };
-
-  download('QRScout_config.json', JSON.stringify(configDownload));
+  download('QRScout_config.json', JSON.stringify(formData));
 }
 
 type ConfigEditorProps = {
-  onCancel?: () => void;
-  onSave?: (config: string, warnCount: number) => void;
+  onSave: () => void;
 };
 
-export function ConfigEditor(props: ConfigEditorProps) {
+export default function ConfigEditor(props: ConfigEditorProps) {
   const monaco = useMonaco();
-  const formData = useQRScoutState(state => state.formData);
-  const config = useMemo(() => getConfig(), [formData]);
-  const [currentConfigText, setCurrentConfigText] = useState<string>(
+  const config = useQRScoutState(state => state.formData);
+  const [currentConfigText, setCurrentConfigText] = useState<string>(() =>
     JSON.stringify(config, null, 2),
   );
   const [errorCount, setErrorCount] = useState<number>(0);
@@ -85,28 +80,42 @@ export function ConfigEditor(props: ConfigEditorProps) {
     });
   }, [monaco]);
 
+  function save() {
+    if (
+      warnCount > 0 &&
+      !window.confirm(
+        `Config has ${warnCount} warnings. Invalid fields will be discarded. Save anyway?`,
+      )
+    )
+      return;
+
+    const result = setConfig(currentConfigText);
+    if (!result.success) {
+      setError(result.error.message);
+      return;
+    }
+    props.onSave();
+  }
+
   const handleUploadClick = useCallback(() => {
     fileInputRef.current?.click();
   }, [fileInputRef]);
 
-  const handleUploadChange = useCallback(
-    (evt: React.ChangeEvent<HTMLInputElement>) => {
-      var reader = new FileReader();
-      reader.onload = function (e) {
-        const configText = e.target?.result as string;
-        const result = setConfig(configText);
-        if (!result.success) {
-          setError(result.error.message);
-        } else {
-          setError(null);
-        }
-      };
-      if (evt.currentTarget.files && evt.currentTarget.files.length > 0) {
-        reader.readAsText(evt.currentTarget.files[0]);
-      }
-    },
-    [],
-  );
+  async function handleUploadChange(
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) {
+    const file = event.currentTarget.files?.[0];
+    if (!file) return;
+    event.currentTarget.value = '';
+    try {
+      const result = setConfig(await file.text());
+      setError(result.success ? null : result.error.message);
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : 'Unable to read config',
+      );
+    }
+  }
 
   const handleLoadFromURL = useCallback(async () => {
     const result = await fetchConfigFromURL(url);
@@ -132,7 +141,7 @@ export function ConfigEditor(props: ConfigEditorProps) {
             setErrorCount(severeErrors.length);
             setWarnCount(markers.length - severeErrors.length); //Get warnings
           }}
-          onChange={value => value && setCurrentConfigText(value)}
+          onChange={value => setCurrentConfigText(value ?? '')}
         />
       </div>
       <div className="flex flex-col gap-4">
@@ -185,9 +194,7 @@ export function ConfigEditor(props: ConfigEditorProps) {
 
           <Button
             variant="destructive"
-            onClick={() =>
-              props.onSave && props.onSave(currentConfigText, warnCount)
-            }
+            onClick={save}
             disabled={currentConfigText.length === 0 || errorCount > 0}
           >
             <Save className="h-5 w-5" />

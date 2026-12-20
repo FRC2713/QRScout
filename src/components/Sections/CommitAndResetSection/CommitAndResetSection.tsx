@@ -1,3 +1,4 @@
+import { isMissing } from '@/util/columns';
 import { QRModal } from '@/components/QR';
 import { useMemo } from 'react';
 import { useQRScoutState } from '../../../store/store';
@@ -6,21 +7,23 @@ import { ResetButton } from './ResetButton';
 
 export function CommitAndResetSection() {
   const formData = useQRScoutState(state => state.formData);
-  const fieldValues = useQRScoutState(state => state.fieldValues);
+  const requiredFields = useMemo(
+    () =>
+      new Set(
+        formData.sections.flatMap(section =>
+          section.fields
+            .filter(field => field.required)
+            .map(field => field.code),
+        ),
+      ),
+    [formData],
+  );
 
-  const requiredFields = useMemo(() => {
-    return formData.sections
-      .map(s => s.fields)
-      .flat()
-      .filter(f => f.required)
-      .map(f => f.code);
-  }, [formData]);
-
-  const missingRequiredFields = useMemo(() => {
-    return fieldValues
-      .filter(f => requiredFields.includes(f.code))
-      .some(f => f.value === undefined || f.value === '' || f.value === null);
-  }, [formData, fieldValues]);
+  const missingRequiredFields = useQRScoutState(state =>
+    state.fieldValues.some(
+      field => requiredFields.has(field.code) && isMissing(field.value),
+    ),
+  );
 
   return (
     <Section>

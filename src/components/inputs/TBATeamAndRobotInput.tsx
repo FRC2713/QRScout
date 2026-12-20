@@ -101,9 +101,9 @@ export default function TBATeamAndRobotInput(props: ConfigurableInputProps) {
 
   // Automatically select team and robot based on selected driver station and match number
   useEffect(() => {
-    if (driverStation !== '') {
+    if (typeof driverStation === 'string' && driverStation) {
       const teamNumber = teamOptions.find(
-        team => team.robotPosition == driverStation,
+        team => team.robotPosition === driverStation,
       )?.teamNumber;
       if (teamNumber !== undefined) {
         setValue({
