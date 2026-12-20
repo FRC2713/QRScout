@@ -1,8 +1,7 @@
 import { produce } from 'immer';
-import { cloneDeep } from 'lodash';
+import { getColumns } from '../util/columns';
 import configJson from '../../config/2026/config.json';
 import {
-  ActionTrackerInputData,
   Config,
   configSchema,
   InputBase,
@@ -13,39 +12,8 @@ import { createStore } from './createStore';
 
 export type { Result };
 
-/**
- * Generates field values for a config, including dynamic fields for action-tracker inputs.
- * For action-tracker, creates _count and _times fields for each action.
- */
-function generateFieldValues(config: Config): { code: string; value: any }[] {
-  const fieldValues: { code: string; value: any }[] = [];
-
-  for (const section of config.sections) {
-    for (const field of section.fields) {
-      if (field.type === 'action-tracker') {
-        // For action-tracker, generate _count and _times fields for each action
-        const actionField = field as ActionTrackerInputData;
-        for (const action of actionField.actions) {
-          fieldValues.push({
-            code: `${field.code}_${action.code}_count`,
-            value: 0,
-          });
-          fieldValues.push({
-            code: `${field.code}_${action.code}_times`,
-            value: '',
-          });
-        }
-      } else {
-        // Standard field
-        fieldValues.push({
-          code: field.code,
-          value: field.defaultValue,
-        });
-      }
-    }
-  }
-
-  return fieldValues;
+function generateFieldValues(config: Config) {
+  return getColumns(config).map(({ code, value }) => ({ code, value }));
 }
 
 function getDefaultConfig(): Config {
@@ -57,21 +25,17 @@ function getDefaultConfig(): Config {
   return config.data;
 }
 
-export function getConfig() {
-  const configData = cloneDeep(useQRScoutState.getState().formData);
-  return configData;
-}
-
 export interface QRScoutState {
   formData: Config;
-  fieldValues: { code: string; value: any }[];
+  fieldValues: ReturnType<typeof generateFieldValues>;
   showQR: boolean;
   matchData?: MatchData[];
 }
 
+const defaultConfig = getDefaultConfig();
 const initialState: QRScoutState = {
-  formData: getDefaultConfig(),
-  fieldValues: generateFieldValues(getDefaultConfig()),
+  formData: defaultConfig,
+  fieldValues: generateFieldValues(defaultConfig),
   showQR: false,
 };
 
@@ -103,7 +67,7 @@ export async function fetchConfigFromURL(url: string): Promise<Result<void>> {
   }
 }
 
-export function updateValue(code: string, data: any) {
+export function updateValue(code: string, data: unknown) {
   useQRScoutState.setState(
     produce((state: QRScoutState) => {
       const field = state.fieldValues.find(f => f.code === code);
@@ -120,7 +84,9 @@ export function getFieldValue(code: string) {
 }
 
 export function resetFields() {
-  window.dispatchEvent(new CustomEvent('resetFields', { detail: { force: false } }));
+  window.dispatchEvent(
+    new CustomEvent('resetFields', { detail: { force: false } }),
+  );
 }
 
 export function forceResetFields() {
@@ -141,11 +107,11 @@ export function setFormData(config: Config) {
 }
 
 export function setConfig(configText: string): Result<void> {
-  let jsonData: any;
+  let jsonData: unknown;
   try {
     jsonData = JSON.parse(configText);
-  } catch (e: any) {
-    return { success: false, error: e.message };
+  } catch (error) {
+    return { success: false, error: error as SyntaxError };
   }
   const c = configSchema.safeParse(jsonData);
   if (!c.success) {
@@ -172,7 +138,6 @@ export function inputSelector<T extends InputBase>(
     return field as T;
   };
 }
-
 
 export function setMatchData(matchData: MatchData[]) {
   useQRScoutState.setState({ matchData });

@@ -6,7 +6,7 @@ export function Sections() {
   return (
     <>
       {formData.sections.map(section => {
-        return <FormSection key={section.name} name={section.name} />;
+        return <FormSection key={section.name} section={section} />;
       })}
     </>
   );

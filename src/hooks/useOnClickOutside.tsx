@@ -1,35 +1,23 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, type RefObject } from 'react';
 
-export const useOnClickOutside = (
-  ref: React.MutableRefObject<HTMLElement | null>,
+export function useOnClickOutside(
+  ref: RefObject<HTMLElement | null>,
   callback: VoidFunction,
-): void => {
-  const savedCallback = useRef<VoidFunction>();
+) {
+  const onOutside = useEffectEvent(callback);
 
   useEffect(() => {
-    savedCallback.current = callback;
-  }, [callback]);
-
-  useEffect(() => {
-    const listener = (event: MouseEvent | TouchEvent): void => {
+    function listener({ target }: PointerEvent) {
       if (
-        ref &&
         ref.current &&
-        event.target &&
-        !ref.current.contains(event.target as Node)
+        target instanceof Node &&
+        !ref.current.contains(target)
       ) {
-        if (savedCallback.current) {
-          savedCallback.current();
-        }
+        onOutside();
       }
-    };
+    }
 
-    document.addEventListener('mousedown', listener);
-    document.addEventListener('touchstart', listener);
-
-    return () => {
-      document.removeEventListener('mousedown', listener);
-      document.removeEventListener('touchstart', listener);
-    };
+    document.addEventListener('pointerdown', listener);
+    return () => document.removeEventListener('pointerdown', listener);
   }, [ref]);
-};
+}

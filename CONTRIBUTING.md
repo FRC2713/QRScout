@@ -39,9 +39,11 @@ The app will be available at `http://localhost:5173/QRScout/`
 | Command | Description |
 |---------|-------------|
 | `npm run dev` | Start development server |
-| `npm run build` | Build for production |
+| `npm test` | Check scouting configuration and QR output |
+| `npm run typecheck` | Check the app and Vite configuration |
+| `npm run build` | Typecheck and build the production PWA |
 | `npm run preview` | Preview production build |
-| `npm run schema` | Generate JSON schema |
+| `npm run schema` | Regenerate the editor and public JSON schemas |
 
 ## Code Style
 
