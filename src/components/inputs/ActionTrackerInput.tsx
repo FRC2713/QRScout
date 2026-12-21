@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { useEvent } from '@/hooks';
 import { cn } from '@/lib/utils';
-import { inputSelector, updateValue, useQRScoutState } from '@/store/store';
+import { inputSelector, updateValues, useQRScoutState } from '@/store/store';
 import { Play, Square, Undo2 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActionTrackerInputData } from './BaseInputProps';
@@ -68,7 +68,20 @@ export default function ActionTrackerInput(props: ConfigurableInputProps) {
 
   // Timer state
   const [isRunning, setIsRunning] = useState(false);
-  const [elapsedTime, setElapsedTime] = useState(0); // milliseconds
+  const clockRef = useRef<HTMLSpanElement>(null);
+  const lastTick = useRef(0);
+  const [hasAutoStopped, setHasAutoStopped] = useState(false);
+
+  // Only the clock text changes on a tick. Keep full precision in the
+  // accumulator for pointer events and auto-stop, independent of display rate.
+  const displayTime = useCallback((ms: number) => {
+    const ticks = Math.round(ms / 100);
+    if (ticks === lastTick.current || !clockRef.current) return;
+    lastTick.current = ticks;
+    const minutes = String(Math.floor(ticks / 600)).padStart(2, '0');
+    const seconds = String(Math.floor(ticks / 10) % 60).padStart(2, '0');
+    clockRef.current.textContent = `${minutes}:${seconds}.${ticks % 10}`;
+  }, []);
   const [autoStarted, setAutoStarted] = useState(false);
 
   // Action log state
@@ -109,23 +122,26 @@ export default function ActionTrackerInput(props: ConfigurableInputProps) {
   const elapsedAccumulatorRef = useRef<number>(0);
   const animationFrameRef = useRef<number | null>(null);
 
-  // Compute counts per action
-  const actionCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const action of data.actions) {
-      counts[action.code] = actionLog.filter(
-        e => e.actionCode === action.code,
-      ).length;
+  const actionTimes = useMemo(() => {
+    const times = new Map<string, string[]>();
+    for (const action of data.actions) times.set(action.code, []);
+    for (const entry of actionLog) {
+      times.get(entry.actionCode)?.push(
+        isHoldMode
+          ? `${entry.timestamp}-${entry.endTimestamp}`
+          : String(entry.timestamp),
+      );
     }
-    return counts;
-  }, [actionLog, data.actions]);
+    return times;
+  }, [actionLog, data.actions, isHoldMode]);
 
   // Reset handler
   const resetState = useCallback(
     ({ force }: { force: boolean }) => {
       if (force || data.formResetBehavior === 'reset') {
         setIsRunning(false);
-        setElapsedTime(0);
+        displayTime(0);
+        setHasAutoStopped(false);
         setAutoStarted(false);
         setActionLog([]);
         updateActivePointers(() => new Map()); // Clear any active holds
@@ -136,16 +152,13 @@ export default function ActionTrackerInput(props: ConfigurableInputProps) {
         }
       }
     },
-    [data.formResetBehavior],
+    [data.formResetBehavior, displayTime, updateActivePointers],
   );
 
   useEvent('resetFields', resetState);
 
   // Auto-stop threshold in milliseconds (if configured)
   const autoStopMs = data.autoStopSeconds ? data.autoStopSeconds * 1000 : null;
-
-  // Whether the timer has reached the auto-stop limit
-  const hasAutoStopped = autoStopMs !== null && !isRunning && elapsedTime >= autoStopMs;
 
   // Timer update loop using requestAnimationFrame
   const updateTimer = useCallback(() => {
@@ -157,7 +170,8 @@ export default function ActionTrackerInput(props: ConfigurableInputProps) {
     // Auto-stop if we've exceeded the configured duration
     if (autoStopMs && elapsedAccumulatorRef.current >= autoStopMs) {
       elapsedAccumulatorRef.current = autoStopMs;
-      setElapsedTime(autoStopMs);
+      displayTime(autoStopMs);
+      setHasAutoStopped(true);
       setIsRunning(false);
 
       // Finalize any active holds at the auto-stop time
@@ -185,9 +199,9 @@ export default function ActionTrackerInput(props: ConfigurableInputProps) {
       return;
     }
 
-    setElapsedTime(elapsedAccumulatorRef.current);
+    displayTime(elapsedAccumulatorRef.current);
     animationFrameRef.current = requestAnimationFrame(updateTimer);
-  }, [autoStopMs]);
+  }, [autoStopMs, displayTime, updateActivePointers]);
 
   // Effect to handle timer start/stop
   useEffect(() => {
@@ -466,32 +480,15 @@ export default function ActionTrackerInput(props: ConfigurableInputProps) {
     };
   }, []);
 
-  // Sync to store whenever actionLog changes
+  // Publish counts and timestamps together, including cleared values on undo.
   useEffect(() => {
-    // Update each action's count and times fields
-    for (const action of data.actions) {
-      const countCode = `${props.code}_${action.code}_count`;
-      const timesCode = `${props.code}_${action.code}_times`;
-
-      updateValue(countCode, actionCounts[action.code] || 0);
-
-      // Format times based on mode
-      const entries = actionLog.filter(e => e.actionCode === action.code);
-      const formattedTimes = isHoldMode
-        ? entries.map(e => `${e.timestamp}-${e.endTimestamp}`).join(',')
-        : entries.map(e => e.timestamp).join(',');
-
-      updateValue(timesCode, formattedTimes);
+    const values = new Map<string, string | number>();
+    for (const [code, times] of actionTimes) {
+      values.set(`${props.code}_${code}_count`, times.length);
+      values.set(`${props.code}_${code}_times`, times.join(','));
     }
-  }, [actionLog, actionCounts, data.actions, props.code, isHoldMode]);
-
-  // Format elapsed time as MM:SS.s
-  const formattedTime = useMemo(() => {
-    const totalSeconds = elapsedTime / 1000;
-    const minutes = Math.floor(totalSeconds / 60);
-    const seconds = totalSeconds % 60;
-    return `${minutes.toString().padStart(2, '0')}:${seconds.toFixed(1).padStart(4, '0')}`;
-  }, [elapsedTime]);
+    updateValues(values);
+  }, [actionTimes, props.code]);
 
   // Get recent log entries (last 5) for display
   const recentLog = useMemo(() => {
@@ -514,7 +511,7 @@ export default function ActionTrackerInput(props: ConfigurableInputProps) {
           "font-mono text-3xl font-bold dark:text-white",
           hasAutoStopped && "text-muted-foreground"
         )}>
-          {formattedTime}
+          <span ref={clockRef}>00:00.0</span>
         </div>
         {hasAutoStopped && (
           <span className="text-xs text-muted-foreground">(time&apos;s up)</span>
@@ -580,7 +577,7 @@ export default function ActionTrackerInput(props: ConfigurableInputProps) {
               )}
               <span className="text-sm font-medium">{action.label}</span>
               <span className="text-xs text-muted-foreground">
-                ({actionCounts[action.code] || 0})
+                ({actionTimes.get(action.code)?.length ?? 0})
               </span>
             </Button>
           );

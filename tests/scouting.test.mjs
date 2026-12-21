@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { serializeRow } from '../src/util/serialize.ts';
 import { configSchema } from '../src/components/inputs/BaseInputProps.ts';
+import { scoutStorage } from '../src/store/scoutStorage.ts';
 
 const row = (values, separator = '\t') =>
   serializeRow(
@@ -80,4 +81,58 @@ test('required fields accept false and zero', () => {
     false,
     false,
   ]);
+});
+
+function storageFixture() {
+  const keys = new Map();
+  const writes = [];
+  const storage = {
+    getItem: key => keys.get(key) ?? null,
+    setItem(key, value) {
+      writes.push(key);
+      keys.set(key, value);
+    },
+    removeItem: key => keys.delete(key),
+  };
+  const state = {
+    formData: { page_title: 'Custom form' },
+    matchData: [{ match_number: 7 }],
+    fieldValues: [{ code: 'score', value: 3 }],
+    showQR: false,
+  };
+  return { storage, writes, state };
+}
+
+test('loads existing v4 saves and preserves config and schedule after splitting', () => {
+  const { storage, state } = storageFixture();
+  const saved = { state, version: 4 };
+  storage.setItem('qrScout', JSON.stringify(saved));
+  const adapter = scoutStorage(storage);
+  const loaded = adapter.getItem('qrScout');
+  assert.deepEqual(loaded, saved);
+  adapter.setItem('qrScout', loaded);
+  assert.deepEqual(scoutStorage(storage).getItem('qrScout'), saved);
+  adapter.removeItem('qrScout');
+  assert.equal(storage.getItem('qrScout:settings'), null);
+  assert.equal(adapter.getItem('qrScout'), null);
+});
+
+test('field changes write only the row, while new schedules and configs persist', () => {
+  const { storage, state, writes } = storageFixture();
+  const adapter = scoutStorage(storage);
+  adapter.setItem('qrScout', { state, version: 4 });
+  writes.length = 0;
+  const edited = { ...state, fieldValues: [{ code: 'score', value: 8 }] };
+  adapter.setItem('qrScout', { state: edited, version: 4 });
+  assert.deepEqual(writes, ['qrScout']);
+  assert.deepEqual(scoutStorage(storage).getItem('qrScout').state, edited);
+  let next = edited;
+  for (const change of [
+    { matchData: [] },
+    { formData: { page_title: 'New' } },
+  ]) {
+    next = { ...next, ...change };
+    adapter.setItem('qrScout', { state: next, version: 4 });
+    assert.deepEqual(scoutStorage(storage).getItem('qrScout').state, next);
+  }
 });
