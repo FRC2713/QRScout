@@ -8,6 +8,7 @@ import {
 } from '../components/inputs/BaseInputProps';
 import { MatchData } from '../types/matchData';
 import { Result } from '../types/result';
+import { browserScoutStorage } from './scoutStorage';
 import { createStore } from './createStore';
 
 export type { Result };
@@ -44,6 +45,7 @@ export const useQRScoutState = createStore<QRScoutState>(
   'qrScout',
   {
     version: 4,
+    storage: browserScoutStorage(),
   },
 );
 
@@ -76,6 +78,19 @@ export function updateValue(code: string, data: unknown) {
       }
     }),
   );
+}
+
+export function updateValues(values: Map<string, unknown>) {
+  const { fieldValues } = useQRScoutState.getState();
+  let changed = false;
+  const next = fieldValues.map(field => {
+    if (!values.has(field.code)) return field;
+    const value = values.get(field.code);
+    if (Object.is(field.value, value)) return field;
+    changed = true;
+    return { ...field, value };
+  });
+  if (changed) useQRScoutState.setState({ fieldValues: next });
 }
 
 export function getFieldValue(code: string) {
