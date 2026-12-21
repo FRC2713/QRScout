@@ -19,9 +19,42 @@ interface Column {
   value: unknown;
 }
 
+const sectionCache = new WeakMap<Config, Config['sections']>();
+
+/**
+ * Shift templates can repeat a code. Give each occurrence its own runtime
+ * key without changing the imported config or the order of the QR columns.
+ * Keep the first occurrence addressable by existing code-only references.
+ */
+export function inputSections(config: Config): Config['sections'] {
+  const cached = sectionCache.get(config);
+  if (cached) return cached;
+
+  const reserved = new Set(
+    config.sections.flatMap(section => section.fields.map(field => field.code)),
+  );
+  const seen = new Set<string>();
+  const sections = config.sections.map(section => ({
+    ...section,
+    fields: section.fields.map(field => {
+      if (!seen.has(field.code)) {
+        seen.add(field.code);
+        return field;
+      }
+      let suffix = 2;
+      while (reserved.has(`${field.code}#${suffix}`)) suffix++;
+      const code = `${field.code}#${suffix}`;
+      reserved.add(code);
+      return { ...field, code };
+    }),
+  }));
+  sectionCache.set(config, sections);
+  return sections;
+}
+
 /** Spreadsheet headers and QR cells must expand in exactly the same order. */
 export function getColumns(config: Config): Column[] {
-  return config.sections.flatMap(section =>
+  return inputSections(config).flatMap(section =>
     section.fields.flatMap<Column>(field => {
       if (field.type !== 'action-tracker') {
         return [
