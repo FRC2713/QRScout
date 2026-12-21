@@ -1,4 +1,4 @@
-import { getColumns, isMissing } from '../src/util/columns.ts';
+import { getColumns, inputSections, isMissing } from '../src/util/columns.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -135,4 +135,48 @@ test('field changes write only the row, while new schedules and configs persist'
     adapter.setItem('qrScout', { state: next, version: 4 });
     assert.deepEqual(scoutStorage(storage).getItem('qrScout').state, next);
   }
+});
+
+test('repeated shift codes keep separate QR cells and leave explicit codes intact', () => {
+  const shifts = ['First', 'Second', 'Third', 'Fourth'].map(name => ({
+    name,
+    fields: ['robotScore', 'robotShuttle', 'robotDefense', 'died'].map(
+      code => ({
+        code,
+        title: code,
+        type: 'boolean',
+        defaultValue: false,
+      }),
+    ),
+  }));
+  const config = {
+    sections: [
+      ...shifts,
+      {
+        name: 'Other',
+        fields: [
+          {
+            code: 'robotScore#2',
+            type: 'text',
+            title: 'Notes',
+            defaultValue: 'ok',
+          },
+        ],
+      },
+    ],
+  };
+  const columns = getColumns(config);
+  const sections = inputSections(config);
+  assert.equal(new Set(columns.map(c => c.code)).size, 17);
+  assert.equal(columns[0].code, 'robotScore');
+  assert.equal(columns[16].code, 'robotScore#2');
+  assert.equal(shifts[1].fields[0].code, 'robotScore');
+  for (let i = 0; i < 4; i++) {
+    const code = sections[i].fields[i].code;
+    columns.find(c => c.code === code).value = true;
+  }
+  assert.equal(
+    serializeRow(columns, '|'),
+    'true|false|false|false|false|true|false|false|false|false|true|false|false|false|false|true|ok',
+  );
 });

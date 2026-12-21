@@ -1,4 +1,4 @@
-import { isMissing } from '@/util/columns';
+import { inputSections, isMissing } from '@/util/columns';
 import { QRModal } from '@/components/QR';
 import { useMemo } from 'react';
 import { useQRScoutState } from '../../../store/store';
@@ -10,7 +10,7 @@ export function CommitAndResetSection() {
   const requiredFields = useMemo(
     () =>
       new Set(
-        formData.sections.flatMap(section =>
+        inputSections(formData).flatMap(section =>
           section.fields
             .filter(field => field.required)
             .map(field => field.code),

@@ -1,5 +1,5 @@
 import { produce } from 'immer';
-import { getColumns } from '../util/columns';
+import { getColumns, inputSections } from '../util/columns';
 import configJson from '../../config/2026/config.json';
 import {
   Config,
@@ -46,6 +46,18 @@ export const useQRScoutState = createStore<QRScoutState>(
   {
     version: 4,
     storage: browserScoutStorage(),
+    merge(persisted, current) {
+      const state = { ...current, ...(persisted as Partial<QRScoutState>) };
+      // Only legacy rows with repeated keys need remapping by QR position.
+      const codes = new Set(state.fieldValues.map(field => field.code));
+      if (codes.size === state.fieldValues.length) return state;
+      const columns = getColumns(state.formData);
+      state.fieldValues = columns.map(({ code, value }, i) => {
+        const saved = state.fieldValues[i];
+        return { code, value: saved ? saved.value : value };
+      });
+      return state;
+    },
   },
 );
 
@@ -143,7 +155,7 @@ export function inputSelector<T extends InputBase>(
 ): (state: QRScoutState) => T | undefined {
   return (state: QRScoutState) => {
     const formData = state.formData;
-    const field = formData.sections
+    const field = inputSections(formData)
       .find(s => s.name === section)
       ?.fields.find(f => f.code === code);
 

@@ -1,0 +1,56 @@
+<!doctype html>
+<title>QRScout production input regression</title>
+<iframe title="QRScout"></iframe>
+<script>
+  // Run only on a disposable test origin. Seed the old, unsplit v4 format.
+  if (
+    localStorage.getItem('qrScout') ||
+    localStorage.getItem('qrScout:settings')
+  ) {
+    throw new Error('Run this test in an empty browser profile');
+  }
+  const frame = document.querySelector('iframe');
+  const fields = [
+    { type: 'boolean', code: 'scorer', title: 'Scorer', defaultValue: false },
+    {
+      type: 'range',
+      code: 'score',
+      title: 'Score',
+      defaultValue: 0,
+      min: 0,
+      max: 100,
+      step: 10,
+    },
+  ];
+  const sections = ['First', 'Second'].map(name => ({ name, fields }));
+  const state = {
+    formData: { page_title: 'Shift test', delimiter: '|', sections },
+    fieldValues: sections.flatMap(section =>
+      section.fields.map(({ code, defaultValue }) => ({
+        code,
+        value: defaultValue,
+      })),
+    ),
+  };
+  localStorage.setItem('qrScout', JSON.stringify({ state, version: 4 }));
+  frame.onload = () => {
+    const doc = frame.contentDocument;
+    const ready = setInterval(() => {
+      const toggle = doc.querySelectorAll('[role=switch]')[1];
+      const slider = doc.querySelectorAll('[role=slider]')[1];
+      if (!toggle || !slider) return;
+      clearInterval(ready);
+      toggle.click();
+      slider.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+      );
+      const saved = setInterval(() => {
+        const { fieldValues } = JSON.parse(localStorage.qrScout).state;
+        const row = fieldValues.map(field => field.value).join('|');
+        document.body.dataset.row = row;
+        if (row === 'false|0|true|10') clearInterval(saved);
+      }, 50);
+    }, 50);
+  };
+  frame.src = './';
+</script>

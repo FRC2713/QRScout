@@ -30,3 +30,6 @@ jobs:
           done
           google-chrome --headless --disable-gpu --virtual-time-budget=10000 --dump-dom http://127.0.0.1:4173/QRScout/ > "$RUNNER_TEMP/form.html"
           grep -q 'Commit</button>' "$RUNNER_TEMP/form.html"
+          cp tests/form.html dist/form.html
+          google-chrome --headless --disable-gpu --virtual-time-budget=10000 --dump-dom http://127.0.0.1:4173/QRScout/form.html > "$RUNNER_TEMP/inputs.html"
+          grep -q 'data-row="false|0|true|10"' "$RUNNER_TEMP/inputs.html"
