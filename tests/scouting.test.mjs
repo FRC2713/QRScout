@@ -127,7 +127,10 @@ test('field changes write only the row, while new schedules and configs persist'
   assert.deepEqual(writes, ['qrScout']);
   assert.deepEqual(scoutStorage(storage).getItem('qrScout').state, edited);
   let next = edited;
-  for (const change of [{ matchData: [] }, { formData: { page_title: 'New' } }]) {
+  for (const change of [
+    { matchData: [] },
+    { formData: { page_title: 'New' } },
+  ]) {
     next = { ...next, ...change };
     adapter.setItem('qrScout', { state: next, version: 4 });
     assert.deepEqual(scoutStorage(storage).getItem('qrScout').state, next);
